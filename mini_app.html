@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Мой Deck</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{ --bg:#111317; --card:#1b1e25; --accent:#5b8cff; --text:#f2f3f5; --muted:#8a8f99; }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%; margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,system-ui,Segoe UI,sans-serif;}
+  #app{padding:10px 12px; display:flex; flex-direction:column; height:100%;}
+  h1{font-size:16px; margin:4px 0 12px;}
+  #grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:12px;}
+  .btn{background:var(--card); border-radius:14px; padding:14px 6px; text-align:center; font-size:13px; min-height:64px; display:flex; align-items:center; justify-content:center;}
+  .btn:active{background:var(--accent);}
+  .add-btn{border:2px dashed var(--muted); color:var(--muted);}
+  .section{background:var(--card); border-radius:14px; padding:12px; margin-bottom:12px;}
+  .section h2{font-size:12px; color:var(--muted); margin:0 0 10px; text-transform:uppercase;}
+  .pad{display:grid; grid-template-columns:repeat(3,1fr); gap:8px;}
+  .pad button{background:#262a33; border:none; color:var(--text); padding:14px; border-radius:10px; font-size:16px;}
+  .row{display:flex; gap:8px;}
+  .row button, .row input{flex:1; background:#262a33; border:none; color:var(--text); padding:12px; border-radius:10px; font-size:14px;}
+  .row button{background:var(--accent); color:#fff;}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>⚡ Мой Deck</h1>
+
+  <div id="grid"></div>
+
+  <div class="section">
+    <h2>Курсор</h2>
+    <div class="pad">
+      <div></div><button data-act="up">↑</button><div></div>
+      <button data-act="left">←</button>
+      <button data-act="click">Клик</button>
+      <button data-act="right">→</button>
+      <div></div><button data-act="down">↓</button>
+      <button data-act="rclick">ПКМ</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Клавиатура</h2>
+    <div class="row" style="margin-bottom:8px">
+      <input id="kbd" placeholder="текст для печати на компе">
+    </div>
+    <div class="row">
+      <button onclick="sendType()">Отправить</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Звук</h2>
+    <div class="row">
+      <button onclick="act({kind:'volume',action:'down'})">🔉</button>
+      <button onclick="act({kind:'volume',action:'mute'})">🔇</button>
+      <button onclick="act({kind:'volume',action:'up'})">🔊</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const tg = window.Telegram ? window.Telegram.WebApp : null;
+if (tg) { tg.ready(); tg.expand(); }
+
+const DEFAULT_BUTTONS = [
+  {id:'discord_mute', label:'🎙 Discord mute', kind:'hotkey', keys:['ctrl','shift','m']},
+  {id:'lock_pc', label:'🔒 Блок', kind:'hotkey', keys:['win','l']},
+  {id:'mc_start', label:'⛏ Minecraft', kind:'minecraft_start'},
+];
+
+function loadButtons(){
+  const saved = localStorage.getItem('deck_buttons');
+  return saved ? JSON.parse(saved) : DEFAULT_BUTTONS;
+}
+function saveButtons(list){
+  localStorage.setItem('deck_buttons', JSON.stringify(list));
+}
+
+let buttons = loadButtons();
+
+function renderGrid(){
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  buttons.forEach(b => {
+    const el = document.createElement('div');
+    el.className = 'btn';
+    el.textContent = b.label;
+    el.onclick = () => act(b);
+    grid.appendChild(el);
+  });
+  const addEl = document.createElement('div');
+  addEl.className = 'btn add-btn';
+  addEl.textContent = '➕ Добавить';
+  addEl.onclick = addButton;
+  grid.appendChild(addEl);
+}
+
+function addButton(){
+  const label = prompt('Название кнопки:');
+  if(!label) return;
+  const kind = prompt('Тип: hotkey / launch / shell / minecraft_start');
+  let b = {id:'btn_'+Date.now(), label, kind};
+  if(kind === 'hotkey') b.keys = prompt('Клавиши через запятую, напр ctrl,shift,m').split(',').map(s=>s.trim());
+  if(kind === 'launch') b.path = prompt('Путь к программе:');
+  if(kind === 'shell') b.cmd = prompt('Команда:');
+  buttons.push(b);
+  saveButtons(buttons);
+  renderGrid();
+}
+
+function act(action){
+  const data = JSON.stringify(action);
+  if (tg && tg.sendData) {
+    tg.sendData(data); // это само закроет мини-апп — так работает Telegram
+  } else {
+    alert('Открой эту страницу через кнопку бота в Telegram, не напрямую в браузере.');
+  }
+}
+
+document.querySelectorAll('.pad button').forEach(b => {
+  const map = {
+    up:{kind:'mouse_move',dx:0,dy:-30}, down:{kind:'mouse_move',dx:0,dy:30},
+    left:{kind:'mouse_move',dx:-30,dy:0}, right:{kind:'mouse_move',dx:30,dy:0},
+    click:{kind:'mouse_click',button:'left'}, rclick:{kind:'mouse_click',button:'right'},
+  };
+  b.onclick = () => act(map[b.dataset.act]);
+});
+
+function sendType(){
+  const inp = document.getElementById('kbd');
+  if(inp.value) act({kind:'type', text: inp.value});
+}
+
+renderGrid();
+</script>
+</body>
+</html>
